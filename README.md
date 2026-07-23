@@ -1,59 +1,77 @@
-# Ethos-U TinyCNN ExecuTorch Deployment
+# Ethos-U TinyCNN ExecuTorch 部署
 
-## 1. Project Summary
+## 1. 项目摘要
 
-This repository validates a custom TinyCNN through ExecuTorch, TOSA, Vela, PTE generation, Cortex-M55 runner build, and Corstone-300 Ethos-U55 FVP execution. It also includes an RT-AK-style prototype for packaging a validated ExecuTorch PTE.
+本仓库 `zwb725/tinycnn` 完成 TinyCNN ExecuTorch + Ethos-U55 的第一阶段验证：自定义 TinyCNN、PT2E INT8、TOSA/Vela、PTE 生成、Cortex-M55 runner 构建、Corstone-300 Ethos-U55 FVP 执行，以及 RT-AK 风格 PTE 打包原型。
 
-This project does not claim a PSoC Edge E84 ExecuTorch Runtime port. TinyCNN is a random-weight classification benchmark, not a real gesture-recognition model.
+E84 真板 Runtime 属于第二阶段，已在后续仓库 `zwb725/tinycnn-edgi_talk` 中完成：
 
-## 2. Current Status
-
-| Item | Value | Evidence |
-| --- | --- | --- |
-| Model | Custom TinyCNN, random fixed weights | `tinycnn/model.py` |
-| Parameters | 23844 | `tinycnn/build/fp32_recheck.log` |
-| Input / output | `(1, 3, 96, 96)` -> `(1, 4)` | `tinycnn/reports/baseline_summary.md` |
-| FP32 vs INT8 Top-1 | `1` vs `1` | `tinycnn/reports/quantization_report.md` |
-| Fixed-input max abs error | `0.00024946779012680054` | `tinycnn/reports/quantization_report.md` |
-| Delegate | 1 subgraph, 29 delegated EXIR nodes | `tinycnn/reports/delegation_report.md` |
-| Vela ops | 7 NPU operators, 0 CPU operators | `tinycnn/reports/delegation_report.md` |
-| Baseline PTE | `tinycnn/build/tinycnn_u55.pte`, 31696 bytes | `tinycnn/reports/baseline_artifacts.sha256` |
-| FVP | embedded-PTE PASS, QSPI `--data` PASS | `tinycnn/reports/fvp_validation_report.md` |
-
-## 3. Architecture
-
-```mermaid
-flowchart LR
-  A["tinycnn/model.py"] --> B["torch.export"]
-  B --> C["PT2E INT8"]
-  C --> D["Ethos-U partition"]
-  D --> E["TOSA"]
-  E --> F["Vela"]
-  F --> G["ExecuTorch PTE"]
-  G --> H["Arm executor runner"]
-  H --> I["Corstone-300 Ethos-U55 FVP"]
-  G --> J["rtak_plugin_executorch"]
+```text
+https://github.com/zwb725/tinycnn-edgi_talk
 ```
 
-## 4. TinyCNN Network
+最终验收报告路径：
 
-`Input [1,3,96,96] -> Conv/ReLU -> Conv/ReLU -> Conv/ReLU -> AdaptiveAvgPool2d -> Flatten -> Linear -> Output [1,4]`
+```text
+tinycnn-executorch/tinycnn/reports/e84_fvp_final_validation.md
+```
 
-Parameter count: `23844`. Layer details are in `docs/01_tinycnn_model.md`.
+TinyCNN 是固定随机权重的分类 benchmark，不是真实手势识别模型。本项目不声明真实数据集准确率、Float Bit-Exact 或生产级稳定性。
 
-## 5. Environment Versions
+## 2. 阶段状态
+
+| 阶段 | 范围 | 状态 | 证据 |
+| --- | --- | --- | --- |
+| 第一阶段：`zwb725/tinycnn` | 模型、PT2E、TOSA、Vela、PTE、FVP、RT-AK 打包原型 | PASS | `tinycnn/reports/*.md`、`docs/STATUS.md` |
+| 第一阶段历史边界 | E84 ExecuTorch Runtime port | 当时 BLOCKED / out of scope | `docs/08_rtak_backend_prototype.md` |
+| 第二阶段：`zwb725/tinycnn-edgi_talk` | E84 BSP、真实 ExecuTorch Runtime、Ethos-U55 真板推理、FVP 数值对账 | PASS | `tinycnn-executorch/tinycnn/reports/e84_fvp_final_validation.md` |
+
+## 3. 当前最终状态
+
+| 项目 | 状态 |
+| --- | --- |
+| PT2E INT8 | PASS |
+| TOSA/Vela | PASS |
+| FVP | PASS |
+| PTE C 数组 | PASS |
+| E84 ExecuTorch Runtime | PASS in `tinycnn-edgi_talk` |
+| Ethos-U55 真板推理 | PASS in `tinycnn-edgi_talk` |
+| IRQ/RT-Thread Semaphore | PASS in `tinycnn-edgi_talk` |
+| E84/FVP Top-1 对账 | PASS |
+| 1e-6 数值一致性 | PASS |
+| Float Bit-Exact | 未验证 |
+| 真实数据集准确率 | 不适用 |
+| 生产级稳定性 | 未验证 |
+
+## 4. 已确认数值
+
+| 项目 | 值 |
+| --- | --- |
+| PTE 大小 | `31696 bytes` |
+| ExecuTorch Header | `ET12` |
+| FNV-1a32 | `0xdc0bdb6e` |
+| SHA256 | `5523dd345ee3b99dab80a454cb039f79d4484d3c19a4d1700332959d50b654c2` |
+| FVP 输出 | `[-0.020373, 0.067080, -0.059627, 0.062111]` |
+| E84 float bits | `0xbca6e43b`, `0x3d896156`, `0xbd743b44`, `0x3d7e6867` |
+| E84 解码输出 | `[-0.0203725006, 0.0670801848, -0.0596268326, 0.0621112846]` |
+| E84 Top-1 / FVP Top-1 | `1` / `1` |
+| 最大绝对误差 | `4.993568659e-07` |
+| 验收阈值 | `1e-6` |
+| 最终结论 | `TINYCNN_E84_FVP_FINAL_COMPARE=PASS` |
+
+## 5. 环境版本
 
 - WSL2 Ubuntu
-- Python virtual environment: `/home/zwb/work/ethosu_tinycnn/.venv`
-- ExecuTorch checkout: `/home/zwb/work/ethosu_tinycnn/executorch`
-- ExecuTorch: `v1.3.1`
-- PyTorch: `2.13.0+cpu`
-- Vela: `5.0.0`
-- Arm GNU Toolchain: `15.2.Rel1`
-- Target: `ethos-u55-128`
-- Validation FVP: `FVP_Corstone_SSE-300_Ethos-U55`
+- Python virtual environment：`/home/zwb/work/ethosu_tinycnn/.venv`
+- ExecuTorch checkout：`/home/zwb/work/ethosu_tinycnn/executorch`
+- ExecuTorch：`v1.3.1`
+- PyTorch：`2.13.0+cpu`
+- Vela：`5.0.0`
+- Arm GNU Toolchain：`15.2.Rel1`
+- 目标：`ethos-u55-128`
+- 验证 FVP：`FVP_Corstone_SSE-300_Ethos-U55`
 
-## 6. Setup
+## 6. 环境初始化
 
 ```bash
 cd /home/zwb/work/ethosu_tinycnn
@@ -61,15 +79,9 @@ source .venv/bin/activate
 source executorch/examples/arm/arm-scratch/setup_path.sh
 ```
 
-## 7. FP32 Smoke Test
+## 7. 导出命令
 
-```bash
-python tinycnn/test_fp32.py
-```
-
-## 8. Export Commands
-
-The protected baseline PTE is `tinycnn/build/tinycnn_u55.pte`. Re-running the original baseline exporter can overwrite it, so the reproducible optimization exports use independent directories:
+受保护的 baseline PTE 是 `tinycnn/build/tinycnn_u55.pte`。重新运行原始 baseline exporter 可能覆盖它，因此可复现的优化实验使用独立目录：
 
 ```bash
 python -m tinycnn.export_variants --variant default --input-size 96
@@ -77,22 +89,7 @@ python -m tinycnn.export_variants --variant size --input-size 96 --optimise Size
 python -m tinycnn.export_variants --variant input_64 --input-size 64
 ```
 
-## 9. Runner Build Command
-
-Example for the default variant, matching the validated build configuration:
-
-```bash
-./executorch/backends/arm/scripts/build_executor_runner.sh \
-  --pte=/home/zwb/work/ethosu_tinycnn/tinycnn/build/variants/default/tinycnn_default.pte \
-  --target=ethos-u55-128 \
-  --build_type=Release \
-  --system_config=Ethos_U55_High_End_Embedded \
-  --memory_mode=Shared_Sram \
-  --output=/home/zwb/work/ethosu_tinycnn/tinycnn/build/variants/default/runner \
-  --extra_build_flags="-DEXECUTORCH_BUILD_CORTEX_M=OFF -DCMSIS_VER=5 -DCMSIS_PATH=/home/zwb/work/ethosu_tinycnn/executorch/examples/arm/arm-scratch/ethos-u/core_software/cmsis -DTINYCNN_FVP_SEMIHOSTING=ON -DTINYCNN_FVP_TRACE_SETUP=ON -DTINYCNN_FVP_TRACE_RUNNER=ON"
-```
-
-## 10. FVP Run Command
+## 8. FVP 运行命令
 
 ```bash
 FVP_Corstone_SSE-300_Ethos-U55 \
@@ -106,20 +103,9 @@ FVP_Corstone_SSE-300_Ethos-U55 \
   --timelimit 120
 ```
 
-QSPI mode uses the runner built with `--pte=0x38000000` and adds `--data /home/zwb/work/ethosu_tinycnn/tinycnn/build/tinycnn_u55.pte@0x38000000`.
+QSPI 模式使用 `--pte=0x38000000` 构建 runner，并在 FVP 命令中额外加入 `--data /home/zwb/work/ethosu_tinycnn/tinycnn/build/tinycnn_u55.pte@0x38000000`。
 
-## 11. Optimization Commands
-
-```bash
-python -m tinycnn.summarize_variants
-```
-
-Outputs:
-
-- `tinycnn/reports/optimization_results.csv`
-- `tinycnn/reports/vela_optimization_report.md`
-
-## 12. RT-AK Backend CLI Example
+## 9. RT-AK Backend CLI 示例
 
 ```bash
 PYTHONPATH=rtak_plugin_executorch python -m rt_ai_tools.platforms.executorch_ethosu.cli \
@@ -133,48 +119,16 @@ PYTHONPATH=rtak_plugin_executorch python -m rt_ai_tools.platforms.executorch_eth
   --force
 ```
 
-## 13. Real Results
+## 10. 已知限制
 
-| variant | input | PTE bytes | SRAM KiB | Flash KiB | FVP | FVP output | PMU cycles |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| default | (1, 3, 96, 96) | 31712 | 78.203125 | 25.328125 | PASS | [-0.020373, 0.067080, -0.059627, 0.062111] | Corstone-300 FVP ethosu_pmu_cycle_cntr=247546; not E84 board timing |
-| size | (1, 3, 96, 96) | 36432 | 54 | 25.328125 | PASS | [-0.020373, 0.067080, -0.059627, 0.062111] | Corstone-300 FVP ethosu_pmu_cycle_cntr=475583; not E84 board timing |
-| input_64 | (1, 3, 64, 64) | 31120 | 48.21875 | 25.34375 | PASS | [-0.020281, 0.067272, -0.058863, 0.060842] | Corstone-300 FVP ethosu_pmu_cycle_cntr=119909; not E84 board timing |
+- 第一阶段的 E84 Runtime port 曾为 BLOCKED；后续已在 `tinycnn-edgi_talk` 中完成 BSP-specific Runtime。
+- E84/FVP 证明的是 `1e-6` 容差内数值一致，不是 Float Bit-Exact。
+- E84 日志中的 `37 ms` 是 `Method::execute()` 端到端耗时，不是纯 NPU 延迟。
+- TinyCNN 没有数据集准确率结论。
+- 本项目不声明通用生产级 RT-AK Backend。
+- 生产级稳定性未验证。
 
-## 14. Directory Structure
-
-```text
-tinycnn/
-  model.py
-  export_ethosu.py
-  export_variants.py
-  summarize_variants.py
-  build/
-  reports/
-rtak_plugin_executorch/
-  rt_ai_tools/platforms/executorch_ethosu/
-  backend_executorch/
-  examples/tinycnn/generated/
-  tests/
-  reports/
-docs/
-```
-
-## 15. Fixed Issues
-
-- Enabled Cortex-M55 FPU/MVE before FVP runner execution.
-- Fixed semihost inline assembly register clobber handling.
-- Added guarded runner/target traces and semihost retarget paths.
-- Disabled unstable Cortex-M/CMSIS-NN dependency path for this environment while keeping the Ethos-U delegate path validated.
-
-## 16. Known Limits
-
-- Linker warnings remain and are analyzed in `tinycnn/reports/linker_layout_analysis.md`.
-- FVP counters are not E84 board performance.
-- TinyCNN has no dataset accuracy claim.
-- RT-AK backend target code is a porting stub until a real ExecuTorch Runtime integration is added.
-
-## 17. Document Index
+## 11. 文档索引
 
 - `docs/00_project_overview.md`
 - `docs/01_tinycnn_model.md`
@@ -187,4 +141,6 @@ docs/
 - `docs/08_rtak_backend_prototype.md`
 - `docs/09_multi_runtime_architecture.md`
 - `docs/10_resume_and_interview.md`
+- `docs/10_reproduce_guide.md`
 - `docs/STATUS.md`
+- `tinycnn/reports/e84_fvp_final_validation.md`
